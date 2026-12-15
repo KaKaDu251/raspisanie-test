@@ -520,7 +520,8 @@ def main():
         json.dump(data, f, ensure_ascii=False, indent=1)
     if a.html:
         html = open(a.html, encoding='utf-8').read()
-        blob = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+        # «<» и «>» как \u003c / \u003e: текст из таблиц не может закрыть <script> или открыть комментарий
+        blob = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c').replace('>', '\\u003e').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
         new, n = re.subn(r'/\*RASP_START\*/.*?/\*RASP_END\*/', lambda m: '/*RASP_START*/' + blob + '/*RASP_END*/', html, flags=re.S)
         if n != 1:
             sys.exit('в HTML не найдены метки /*RASP_START*/ ... /*RASP_END*/')

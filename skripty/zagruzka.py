@@ -24,6 +24,7 @@ ROOT = "/public.php/dav/files/Raspisanie"
 BODY = (b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop>'
         b'<d:getlastmodified/><d:getcontentlength/></d:prop></d:propfind>')
 NS = {"d": "DAV:"}
+MAKS = 20 * 1024 * 1024  # больше 20 МБ таблица расписания не бывает
 
 
 def spisok():
@@ -33,8 +34,12 @@ def spisok():
         tree = ET.fromstring(r.read())
     out = []
     for resp in tree.findall("d:response", NS):
-        href = urllib.parse.unquote(resp.findtext("d:href", namespaces=NS))
+        href = urllib.parse.unquote(resp.findtext("d:href", namespaces=NS) or "")
         if not href.lower().endswith((".xls", ".xlsx")):
+            continue
+        # только файлы внутри папки расписания, без «..» и обратных слешей
+        if not href.startswith(ROOT + "/") or ".." in href or "\\" in href:
+            print("пропущен подозрительный путь:", href)
             continue
         put = href[len(ROOT) + 1:]
         lm = resp.findtext(".//d:getlastmodified", namespaces=NS)
@@ -72,8 +77,14 @@ def main():
         if os.path.exists(path) and os.path.getsize(path) == f["razmer"]:
             continue
         url = HOST + ROOT + "/" + urllib.parse.quote(f["put"])
+        if f["razmer"] > MAKS:
+            print("пропущен слишком большой файл:", f["put"])
+            continue
         with urllib.request.urlopen(url, timeout=120) as r:
-            data = r.read()
+            data = r.read(MAKS + 1)
+        if len(data) > MAKS:
+            print("пропущен слишком большой файл:", f["put"])
+            continue
         with open(path, "wb") as fh:
             fh.write(data)
         print("скачан:", f["put"])
