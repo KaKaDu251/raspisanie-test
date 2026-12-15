@@ -3966,7 +3966,8 @@ footer.closing > .wrap{padding-bottom:max(11vw,56px)}
           <div class="cdu__scr">
             <div class="cdu__row cdu__top" aria-hidden="true"><span>НАВИГАТОР</span><span class="w">UIII ИРКУТСК</span><span>1/1</span></div>
             <h1 id="hero-h" class="cdu__title"><span class="cdu__typed" aria-hidden="true" data-text="Курс|на пары">Курс<br>на пары</span><span class="cdu__cur" aria-hidden="true"></span><span class="visually-hidden">Курс на пары: расписание и корпуса МГТУ ГА в Иркутске</span></h1>
-            <div class="cdu__row"><span class="l">ВЗЛЁТ</span><span class="w" data-type>08:30</span></div>
+            <div class="cdu__row" id="cdu-reis"><span class="l">РЕЙС</span><span class="w" data-type>—</span></div>
+            <div class="cdu__row" id="cdu-vzl"><span class="l">ВЗЛЁТ</span><span class="w" data-type>08:30</span></div>
             <div class="cdu__row" id="cdu-next"><span class="l">СЛЕД. ПАРА</span><span class="w" data-type>—</span></div>
             <div class="cdu__row"><span class="l">КОРПУСА</span><span class="w" data-type>Г · С · Д · Б</span></div>
           </div>
@@ -4126,6 +4127,18 @@ var MG = ['января', 'февраля', 'марта', 'апреля', 'ма�
 var REAL = {};
 SCHEDS.forEach(function (sc) { Object.keys(sc.days).forEach(function (d) { sc.days[d].forEach(function (e) { e.rooms.forEach(function (r) { (REAL[r.b] = REAL[r.b] || {})[r.n] = 1; }); }); }); });
 var s = { sp: 0, sub: 1, date: null, b: 'Г', floor: 1, room: null, part: 'all' };
+/* выбор специальности, курса и подгруппы запоминается в браузере */
+var SAVE_KEY = 'navigator-vybor';
+function saveChoice() { try { var m = SCHEDS[s.sp] && SCHEDS[s.sp].meta; if (m) localStorage.setItem(SAVE_KEY, JSON.stringify({ prog: m.prog || m.spec, course: m.course, group: m.group, sub: s.sub })); } catch (err) {} }
+(function () {
+  try {
+    var v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!v) return;
+    var best = -1;
+    SCHEDS.forEach(function (x, i) { var p = x.meta.prog || x.meta.spec; if (p !== v.prog) return; if (x.meta.course === v.course && x.meta.group === v.group) best = i; else if (best < 0 && x.meta.course === v.course) best = i; });
+    if (best >= 0) s.sp = best;
+    if (v.sub === 1 || v.sub === 2) s.sub = v.sub;
+  } catch (err) {}
+})();
 
 function $(id) { return document.getElementById(id); }
 function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -4178,18 +4191,26 @@ function pairs(t, compact) {
   }).join('') + '</ul>';
 }
 
+function cduSet(id, v) { var w = $(id) && $(id).querySelector('.w'); if (!w) return; w.dataset.full = v; if (!window.cduBusy) w.textContent = v; }
 function renderHero() {
   var h = $('hero-board'); if (!h || !SCHEDS.length) return;
+  var m = sc().meta;
+  cduSet('cdu-reis', P(sc()) + ' · ' + m.course + ' КУРС');
   (function () {
-    var tm = sc().meta.times || {}, now = new Date(), today = iso(now), hm = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2), dd = Object.keys(sc().days).sort(), tt = null, e = null;
+    var tm = m.times || {}, now = new Date(), today = iso(now), hm = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2), dd = Object.keys(sc().days).sort(), tt = null, e = null;
     for (var k = 0; k < dd.length && !e; k++) { if (dd[k] < today) continue; var LL = list(dd[k]).filter(function (x) { return dd[k] > today || (tm[x.pair] && tm[x.pair][0] > hm); }); if (LL.length) { tt = dd[k]; e = LL[0]; } }
-    if (!e) { $('cdu-next').querySelector('.w').textContent = 'НЕТ'; return; }
-    var r = e.rooms[0], when = (tt === iso(new Date()) ? '' : ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'][dow(tt)] + ' ') + (tm[e.pair] ? tm[e.pair][0] : e.pair + ' пара');
-    $('cdu-next').querySelector('.w').textContent = when + (r ? ' ' + r.b + '-' + r.n : '');
+    if (!e) { cduSet('cdu-next', 'НЕТ'); cduSet('cdu-vzl', '—'); return; }
+    var wd = tt === today ? '' : ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'][dow(tt)] + ' ';
+    var f = list(tt)[0];
+    cduSet('cdu-vzl', wd + (tm[f.pair] ? tm[f.pair][0] : f.pair + ' пара'));
+    var r = e.rooms[0];
+    cduSet('cdu-next', wd + (tm[e.pair] ? tm[e.pair][0] : e.pair + ' пара') + (r ? ' ' + r.b + '-' + r.n : ''));
   })();
+  var lbl = esc(P(sc())) + ', ' + m.course + ' курс' + (courseLabel(sc()).indexOf(',') > 0 ? ', ' + esc(m.group || '') : '') + ', ' + s.sub + ' п/г';
   var t = firstDate(), out = '', n = 0, ds = Object.keys(sc().days).sort();
-  for (var i = 0; i < ds.length && n < 2; i++) if (ds[i] >= t && list(ds[i]).length) { out += '<div class="' + (n ? 'day2 ' : '') + 'open-h">' + DAYS[dow(ds[i])] + ', ' + human(ds[i]) + (n ? '' : '<span>группа ' + esc(sc().meta.group || '') + '</span>') + '</div>' + (n ? '<div class="day2">' + pairs(ds[i], true) + '</div>' : pairs(ds[i], true)); n++; }
-  h.innerHTML = out;
+  for (var i = 0; i < ds.length && n < 2; i++) if (ds[i] >= t && list(ds[i]).length) { out += '<div class="' + (n ? 'day2 ' : '') + 'open-h">' + DAYS[dow(ds[i])] + ', ' + human(ds[i]) + (n ? '' : '<span>' + lbl + '</span>') + '</div>' + (n ? '<div class="day2">' + pairs(ds[i], true) + '</div>' : pairs(ds[i], true)); n++; }
+  h.innerHTML = out || '<p class="empty-p">Пар впереди нет.</p>';
+  h.setAttribute('aria-label', 'Окно расписания: ближайшие пары, ' + P(sc()) + ', ' + m.course + ' курс, ' + s.sub + ' подгруппа');
 }
 
 var MN = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
@@ -4234,6 +4255,8 @@ function renderApp() {
   var prevDate = s._shown; s._shown = s.date;
   $('app-open').innerHTML = '<div class="open-h">' + DAYS[dow(s.date)] + ', ' + human(s.date) + '<span>' + esc(P(sc())) + ', ' + m.course + ' курс, группа ' + esc(m.group || '') + '</span></div>' + pairs(s.date);
   if (prevDate !== s.date) flapRun($('app-open'));
+  var key = s.sp + '|' + s.sub;
+  if (s._hero !== key) { s._hero = key; renderHero(); saveChoice(); }
 }
 
 function sign(id) {
@@ -4312,7 +4335,7 @@ $('pl-q').addEventListener('input', function (e) {
   if (!goRoom(e.target.value)) $('pl-room').textContent = 'Наберите букву корпуса и номер, например Д-406.';
 });
 
-renderHero(); renderApp(); renderKorp(); renderPlan();
+renderApp(); renderKorp(); renderPlan();
 if (MQ.addEventListener) MQ.addEventListener('change', renderPlan);
 
 
@@ -4337,7 +4360,8 @@ if (MQ.addEventListener) MQ.addEventListener('change', renderPlan);
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   function run() {
     clearTimeout(timer);
-    var full = vals.map(function (v) { return v.textContent; });
+    var full = vals.map(function (v) { return v.dataset.full != null ? v.dataset.full : v.textContent; });
+    window.cduBusy = true;
     typed.innerHTML = ''; vals.forEach(function (v) { v.textContent = ''; });
     var li = 0, ci = 0, vi = 0, vc = 0;
     (function step() {
@@ -4347,8 +4371,10 @@ if (MQ.addEventListener) MQ.addEventListener('change', renderPlan);
       }
       if (vi < vals.length) {
         if (vc < full[vi].length) { vc++; vals[vi].textContent = full[vi].slice(0, vc); timer = setTimeout(step, 28); return; }
-        vi++; vc = 0; timer = setTimeout(step, 120);
+        vi++; vc = 0; timer = setTimeout(step, 120); return;
       }
+      window.cduBusy = false;
+      vals.forEach(function (v) { if (v.dataset.full != null) v.textContent = v.dataset.full; });
     })();
   }
   window.cduType = run;
