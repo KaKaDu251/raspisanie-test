@@ -4,7 +4,8 @@
 
 - `navigator.html` — сайт (один файл). Данные расписания встроены между `/*RASP_START*/` и `/*RASP_END*/`.
 - `skripty/zagruzka.py` — скачивает свежие файлы из облака филиала (https://cloud.if-mstuca.ru/s/Raspisanie) в папку `xls/`.
-- `skripty/konverter.py` — переводит все `.xls` в `raspisanie.json` и вставляет данные в `navigator.html`.
+- `skripty/konverter.py` — переводит все `.xls` в `raspisanie.json` (расписание групп и преподаватели с листа «Закрепление преподавателей») и вставляет данные в `navigator.html`.
+- `emblema.png` — эмблема МГТУ ГА, вырезана из логотипа сайта if-mstuca.ru (images/logo_2.png); в сайт вставлена внутрь HTML.
 - `.github/workflows/raspisanie.yml` — запускается каждый день в 06:00 по Иркутску (и вручную на вкладке Actions), сохраняет изменения коммитом.
 
 Локальный запуск:

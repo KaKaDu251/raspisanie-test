@@ -243,6 +243,123 @@ def parse_file(path, info, warnings):
     return out
 
 
+# ---------- преподаватели и кафедры (второй лист «Закрепление преподавателей») ----------
+POS_RE = r'(зав\.?\s*каф\w*\.?|заф\.?\s*каф\.?|за\.\s*каф\.?|ст\.\s*п[ре]{1,2}\w*\.?|прее?п?\.?|доц\w*|профессор|декан|восп\.?)?\s*'
+FIO_RE = r'([А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)?)\s+([А-ЯЁа-яё][а-яё]+)\s+([А-ЯЁа-яё][а-яё]+(?:вич|вна|чна|ична|вч|мч|ич))\b'
+DEG_RE = r'(?:\s*,\s*([кд][а-яё]{1,4}н)\b)?'
+TEACHER_RE = re.compile(POS_RE + FIO_RE + DEG_RE)
+POSITIONS = [
+    (re.compile(r'^за[вф]?\.?\s*каф'), 'заведующий кафедрой'),
+    (re.compile(r'^ст\.'), 'старший преподаватель'),
+    (re.compile(r'^пре'), 'преподаватель'),
+    (re.compile(r'^доц'), 'доцент'),
+    (re.compile(r'^профессор'), 'профессор'),
+    (re.compile(r'^декан'), 'декан'),
+    (re.compile(r'^восп'), 'воспитатель'),
+]
+# Полные названия кафедр: страница https://if-mstuca.ru/sveden/struct (проверено 15.12.2026).
+KAFEDRY = {
+    'ЕНиГД': 'Кафедра естественнонаучных и гуманитарных дисциплин',
+    'ЛАиД': 'Кафедра летательных аппаратов и двигателей',
+    'АРЭО': 'Кафедра авиационного радиоэлектронного оборудования',
+    'АЭСиПНК': 'Кафедра авиационных электросистем и пилотажно-навигационных комплексов',
+    'ОПиУТ': 'Кафедра организации перевозок и управления на транспорте',
+}
+
+
+def cap(w):
+    return w[:1].upper() + w[1:].lower()
+
+
+def parse_teachers(path, meta, acc):
+    wb = xlrd.open_workbook(path)
+    if wb.nsheets < 2:
+        return
+    sh = wb.sheet_by_index(1)
+    hdr = None
+    unit = 'кафедра'
+    for r in range(sh.nrows):
+        a = clean(sh.cell_value(r, 0))
+        b = clean(sh.cell_value(r, 1)) if sh.ncols > 1 else ''
+        if 'Наимено' in a:
+            hdr = r
+            unit = 'ЦК' if 'ЦК' in a else 'кафедра'
+            continue
+        if 'ПРИМЕЧ' in a + b:
+            break
+        if hdr is None or r <= hdr + 1 or sh.ncols < 3:
+            continue
+        kaf = a.replace(' ', '')
+        subj = b.lstrip('*').strip()
+        for m in TEACHER_RE.finditer(clean(sh.cell_value(r, 2))):
+            pos_raw, fam, nam, otch, deg = m.groups()
+            key = cap(fam) + ' ' + cap(nam)
+            t = acc.setdefault(key, {'fam': cap(fam), 'nam': cap(nam), 'otch': {}, 'pos': {}, 'deg': {},
+                                     'kaf': {}, 'subj': {}})
+            t['otch'][cap(otch)] = t['otch'].get(cap(otch), 0) + 1
+            if pos_raw:
+                for rx, name in POSITIONS:
+                    if rx.search(pos_raw.lower()):
+                        t['pos'][name] = t['pos'].get(name, 0) + 1
+                        break
+            if deg:
+                t['deg'][deg] = t['deg'].get(deg, 0) + 1
+            if kaf:
+                t['kaf'].setdefault(kaf, unit)
+            if subj:
+                t['subj'].setdefault(subj, set()).add(meta.get('prog', meta.get('spec', '')))
+
+
+def _close(a, b):
+    # похожие имена (опечатки в таблицах): отличие не больше чем в 2 буквы
+    if abs(len(a) - len(b)) > 2:
+        return False
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1] <= 2
+
+
+def merge_typos(acc):
+    keys = sorted(acc, key=lambda k: -sum(acc[k]['otch'].values()))
+    for i, k in enumerate(keys):
+        if k not in acc:
+            continue
+        for k2 in keys[i + 1:]:
+            if k2 not in acc:
+                continue
+            a, b = acc[k], acc[k2]
+            if a['fam'] == b['fam'] and a['nam'] != b['nam'] and _close(a['nam'], b['nam']) \
+                    and set(a['otch']) & set(b['otch']):
+                for f in ('otch', 'pos', 'deg'):
+                    for x, n in b[f].items():
+                        a[f][x] = a[f].get(x, 0) + n
+                for x, u in b['kaf'].items():
+                    a['kaf'].setdefault(x, u)
+                for x, ps in b['subj'].items():
+                    a['subj'].setdefault(x, set()).update(ps)
+                del acc[k2]
+
+
+def teachers_list(acc):
+    merge_typos(acc)
+    out = []
+    for t in acc.values():
+        top = lambda d: max(d, key=d.get) if d else ''
+        out.append({
+            'name': t['fam'] + ' ' + t['nam'] + ' ' + top(t['otch']),
+            'pos': top(t['pos']),
+            'deg': top(t['deg']),
+            'kaf': [{'id': k, 'unit': u, 'full': KAFEDRY.get(k, '')} for k, u in sorted(t['kaf'].items())],
+            'subj': [{'n': n, 'p': sorted(ps)} for n, ps in sorted(t['subj'].items())],
+        })
+    out.sort(key=lambda x: x['name'])
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('folder')
@@ -252,16 +369,19 @@ def main():
     spisok = json.load(open(os.path.join(a.folder, 'spisok.json'), encoding='utf-8'))
     warnings = []
     schedules = []
+    acc = {}
     for info in spisok:
         path = os.path.join(a.folder, info['fajl'])
         try:
-            schedules.extend(parse_file(path, info, warnings))
+            got = parse_file(path, info, warnings)
+            schedules.extend(got)
+            parse_teachers(path, got[0]['meta'] if got else {}, acc)
         except Exception as ex:  # один сломанный файл не должен останавливать остальные
             warnings.append('%s: ошибка чтения: %r' % (info['put'], ex))
     schedules = [s for s in schedules if s['days']]
     schedules.sort(key=lambda s: (s['meta'].get('level', ''), s['meta'].get('form', '') != 'очная', s['meta'].get('spec', ''),
                                   s['meta'].get('variant', ''), s['meta'].get('course', 0), s['meta'].get('group', '')))
-    data = {'schedules': schedules, 'warnings': warnings}
+    data = {'schedules': schedules, 'teachers': teachers_list(acc), 'warnings': warnings}
     with open(a.out, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
     if a.html:
@@ -272,7 +392,7 @@ def main():
             sys.exit('в HTML не найдены метки /*RASP_START*/ ... /*RASP_END*/')
         open(a.html, 'w', encoding='utf-8').write(new)
     total = sum(len(v) for s in schedules for v in s['days'].values())
-    print('файлов: %d, расписаний групп: %d, занятий: %d' % (len(spisok), len(schedules), total))
+    print('файлов: %d, расписаний групп: %d, занятий: %d, преподавателей: %d' % (len(spisok), len(schedules), total, len(data['teachers'])))
     for w in warnings:
         print('внимание:', w)
 
