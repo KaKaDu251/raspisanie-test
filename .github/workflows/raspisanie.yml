@@ -1,0 +1,24 @@
+name: Обновление расписания
+on:
+  schedule:
+    - cron: "0 22 * * *"   # каждый день в 06:00 по Иркутску (22:00 UTC)
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  obnovit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install xlrd==2.0.1
+      - name: Скачать свежие файлы из облака филиала
+        run: python3 skripty/zagruzka.py xls
+      - name: Сохранить изменения
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A xls
+          if git diff --cached --quiet; then echo "Изменений нет"; else git commit -m "Расписание: обновление из облака филиала" && git push; fi
