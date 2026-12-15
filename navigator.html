@@ -3737,6 +3737,12 @@ button:is(.ui-pause, .loop-pause).is-paused svg, button.loop-pause[aria-pressed=
 #plany .seg-b { --u-border: var(--line-strong); --u-ink: var(--ink); }
 #plany .room-line { margin-top: var(--s-3); min-height: 24px; color: var(--muted); }
 .sch-l { font-size: var(--t-small); color: var(--u-muted); }
+@media (max-width: 639px) {
+  .sch-sel { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s-3); row-gap: var(--s-2); }
+  .sch-sel .dd { justify-self: start; }
+  .open-h { flex-wrap: wrap; row-gap: 2px; }
+}
+.tel-n { white-space: nowrap; }
 #korpusa .korp .sign { display: block; width: 100%; height: 140px; margin-bottom: var(--s-3); }
 .seg { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 #plany .ctl { margin-top: var(--s-6); align-items: end; }
@@ -3888,7 +3894,10 @@ footer.closing > .wrap{padding-bottom:max(11vw,56px)}
 .mfd__screen{position:relative;min-height:300px;border-radius:10px;background:radial-gradient(120% 90% at 50% 0%,#0D1A14,#040806);border:2px solid #0B111A;padding:14px 16px 12px;font-family:"JetBrains Mono",ui-monospace,monospace;color:#7CF29A;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto}
 .mfd__screen::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);pointer-events:none}
 .mfd__top{display:flex;justify-content:space-between;gap:8px;font-size:11px;letter-spacing:.08em;color:#5ED3F2;border-bottom:1px solid rgba(94,211,242,.3);padding-bottom:6px}
-.mfd__body p{margin:0}
+.mfd__body p,.mfd__ghost p{margin:0}
+.mfd__stack{display:grid}
+.mfd__stack>*{grid-area:1/1;min-width:0}
+.mfd__ghost{visibility:hidden}
 .mfd__name{margin-top:14px!important;font-size:20px;line-height:1.25;color:#F2C230;text-shadow:0 0 8px rgba(242,194,48,.35)}
 .mfd__pos{margin-top:4px!important;font-size:12px;color:#EEF2F7;letter-spacing:.04em}
 .mfd__lbl{margin-top:14px!important;font-size:11px;color:#5ED3F2;letter-spacing:.08em}
@@ -3903,7 +3912,7 @@ footer.closing > .wrap{padding-bottom:max(11vw,56px)}
 @keyframes mfdflip{0%{opacity:0;transform:translateX(6px)}100%{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.mfd.is-flip .mfd__body{animation:none}}
 @media (max-width:1023px){.kpanel{grid-template-columns:repeat(3,minmax(0,1fr))}.kinfo{grid-template-columns:1fr}}
-@media (max-width:639px){.kpanel{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:6px}.mfd{padding:10px}.mfd__bezel{grid-template-columns:36px minmax(0,1fr) 36px;gap:6px}.mfd__key{width:36px}.mfd__name{font-size:17px}}
+@media (max-width:639px){.kpanel{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:6px}.mfd{padding:10px}.mfd__bezel{grid-template-columns:1fr 1fr;gap:8px}.mfd__screen{grid-column:1/-1;grid-row:1;min-height:240px;padding:12px}.mfd__key{grid-row:2;width:100%;height:48px}.mfd__name{font-size:17px}}
 /* расписание: окно прокручивается */
 .app > .app__pane{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#2E5583 transparent}
 .app > .app__pane::after{display:none}
@@ -4146,6 +4155,7 @@ function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slic
 function parse(t) { var p = t.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 function add(t, n) { var d = parse(t); d.setDate(d.getDate() + n); return iso(d); }
 function human(t) { var d = parse(t); return d.getDate() + ' ' + MG[d.getMonth()]; }
+function wkRange(m) { var e = add(m, 5); return m.slice(0, 7) === e.slice(0, 7) ? parse(m).getDate() + '–' + human(e) : human(m) + ' – ' + human(e); }
 function dow(t) { return (parse(t).getDay() + 6) % 7; }
 function floorOf(n) { var f = parseInt(String(n).charAt(0), 10); return f > 0 ? f : 1; }
 function sc() { return SCHEDS[s.sp] || SCHEDS[0]; }
@@ -4243,9 +4253,9 @@ function renderApp() {
   function opt(attr, val, label, on) { return '<li><button type="button" class="dd__opt" role="option" ' + attr + '="' + val + '" aria-selected="' + on + '"><b>' + label + '</b><small></small><span class="ck" aria-hidden="true">' + (on ? '✓' : '') + '</span></button></li>'; }
   var crsL = '<ul class="dd__list" role="listbox" aria-labelledby="crs-l">' + SCHEDS.map(function (x, i) { return P(x) === P(sc()) ? opt('data-sp', i, courseLabel(x), i === s.sp) : ''; }).join('') + '</ul>';
   var subL = '<ul class="dd__list" role="listbox" aria-labelledby="sub-l">' + [1, 2].map(function (n) { return opt('data-sub', n, n + ' подгруппа', s.sub === n); }).join('') + '</ul>';
-  var bar = '<div class="sch-bar">' + ddb('spec', 'Специальность', esc(P(sc()))) + ddb('crs', 'Курс', courseLabel(sc())) + ddb('sub', 'Подгруппа', s.sub + ' п/г') + '</div>' +
+  var bar = '<div class="sch-bar sch-sel">' + ddb('spec', 'Специальность', esc(P(sc()))) + ddb('crs', 'Курс', courseLabel(sc())) + ddb('sub', 'Подгруппа', s.sub + ' п/г') + '</div>' +
     (s.dd === 'spec' ? ddList(specs, P(sc())) : s.dd === 'crs' ? crsL : s.dd === 'sub' ? subL : '') +
-    '<div class="sch-bar"><button type="button" class="seg-b" data-wk="-7"' + (add(mon, -1) < ds[0] ? ' disabled' : '') + ' aria-label="Предыдущая неделя">‹</button><button type="button" class="cal-b" id="cal-btn" aria-expanded="' + !!s.cal + '" aria-label="Календарь, неделя ' + human(mon) + ' – ' + human(add(mon, 5)) + '"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M1.5 6.5h13M5 1v3M11 1v3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>' + human(mon) + ' – ' + human(add(mon, 5)) + '</button><button type="button" class="seg-b" data-wk="7"' + (add(mon, 7) > ds[ds.length - 1] ? ' disabled' : '') + ' aria-label="Следующая неделя">›</button></div>' +
+    '<div class="sch-bar"><button type="button" class="seg-b" data-wk="-7"' + (add(mon, -1) < ds[0] ? ' disabled' : '') + ' aria-label="Предыдущая неделя">‹</button><button type="button" class="cal-b" id="cal-btn" aria-expanded="' + !!s.cal + '" aria-label="Календарь, неделя ' + wkRange(mon) + '"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M1.5 6.5h13M5 1v3M11 1v3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>' + wkRange(mon) + '</button><button type="button" class="seg-b" data-wk="7"' + (add(mon, 7) > ds[ds.length - 1] ? ' disabled' : '') + ' aria-label="Следующая неделя">›</button></div>' +
     (s.cal ? calendar(ds) : '');
   var days = '<ul class="days-l">' + [0, 1, 2, 3, 4, 5].map(function (i) {
     var t = add(mon, i), n = list(t).length;
@@ -4496,15 +4506,18 @@ function drawPanel() {
 function mfd() {
   var k = KAF[cur], n = k.list.length, r = k.list[page] || null, t = r && r.t;
   var head = (k.cz ? 'ЦК ' + e(r ? r.unit : '') : e(k.id)) + ' / ПРЕПОДАВАТЕЛИ';
-  var body = !t ? '<p class="mfd__empty">НЕТ ДАННЫХ</p>' :
-    '<p class="mfd__name">' + e(t.name) + '</p>' +
-    '<p class="mfd__pos">' + e([t.pos, DEG[t.deg] || t.deg].filter(Boolean).join(', ').toUpperCase() || '—') + '</p>' +
-    '<p class="mfd__lbl">ДИСЦИПЛИНЫ · ' + t.subj.length + '</p><ul class="mfd__list">' + t.subj.slice(0, 6).map(function (d) { return '<li>' + e(d.n) + '</li>'; }).join('') + '</ul>' +
-    (t.subj.length > 6 ? '<p class="mfd__more">+ ЕЩЁ ' + (t.subj.length - 6) + '</p>' : '');
+  function card(t) {
+    return '<p class="mfd__name">' + e(t.name) + '</p>' +
+      '<p class="mfd__pos">' + e([t.pos, DEG[t.deg] || t.deg].filter(Boolean).join(', ').toUpperCase() || '—') + '</p>' +
+      '<p class="mfd__lbl">ДИСЦИПЛИНЫ · ' + t.subj.length + '</p><ul class="mfd__list">' + t.subj.map(function (d) { return '<li>' + e(d.n) + '</li>'; }).join('') + '</ul>';
+  }
+  /* все карточки кафедры лежат в одной ячейке сетки: экран берёт высоту самой длинной и при листании не меняет размер */
+  var body = !t ? '<div class="mfd__body" aria-live="polite"><p class="mfd__empty">НЕТ ДАННЫХ</p></div>' :
+    k.list.map(function (x, i) { return i === page ? '<div class="mfd__body" aria-live="polite">' + card(x.t) + '</div>' : '<div class="mfd__ghost" aria-hidden="true">' + card(x.t) + '</div>'; }).join('');
   return '<div class="mfd" tabindex="0" aria-roledescription="экран прибора" aria-label="Список преподавателей, стрелки влево и вправо листают">' +
     '<div class="mfd__bezel">' +
     '<button type="button" class="mfd__key" data-pg="-1" aria-label="Предыдущий преподаватель"' + (n < 2 ? ' disabled' : '') + '>◀</button>' +
-    '<div class="mfd__screen"><div class="mfd__top"><span>' + head + '</span><span>' + String(n ? page + 1 : 0).padStart(2, '0') + '/' + String(n).padStart(2, '0') + '</span></div><div class="mfd__body" aria-live="polite">' + body + '</div>' +
+    '<div class="mfd__screen"><div class="mfd__top"><span>' + head + '</span><span>' + String(n ? page + 1 : 0).padStart(2, '0') + '/' + String(n).padStart(2, '0') + '</span></div><div class="mfd__stack">' + body + '</div>' +
     '<div class="mfd__bar">' + (n > 1 ? Array.apply(null, Array(Math.min(n, 30))).map(function (_, i) { var on = n <= 30 ? i === page : i === Math.floor(page * 30 / n); return '<i' + (on ? ' class="on"' : '') + '></i>'; }).join('') : '') + '</div></div>' +
     '<button type="button" class="mfd__key" data-pg="1" aria-label="Следующий преподаватель"' + (n < 2 ? ' disabled' : '') + '>▶</button>' +
     '</div></div>';
@@ -4515,7 +4528,7 @@ function drawInfo() {
   else left = '<div><h3>' + e(k.name) + ' (' + e(k.id) + ')</h3><dl>' +
       '<div><dt>Где находится</dt><dd><span class="klet">' + k.b + '</span>Корпус ' + k.b + ', ' + e(k.addr) + ' · <a class="link" href="https://yandex.ru/maps/?text=' + encodeURIComponent('Иркутск, ' + k.addr) + '" target="_blank" rel="noopener">На карте</a></dd></div>' +
       '<div><dt>Заведующий кафедрой</dt><dd>' + e(k.head) + '</dd></div>' +
-      '<div><dt>Телефон</dt><dd>' + e(k.tel) + '</dd></div>' +
+      '<div><dt>Телефон</dt><dd>' + String(k.tel).split(', ').map(function (x) { return '<span class="tel-n">' + e(x) + '</span>'; }).join(', ') + '</dd></div>' +
       '<div><dt>Преподавателей в расписании</dt><dd>' + k.list.length + '</dd></div>' +
       '<div><dt>Источник</dt><dd><a class="link" href="https://if-mstuca.ru/sveden/struct" target="_blank" rel="noopener">Структура филиала, if-mstuca.ru</a></dd></div></dl></div>';
   info.innerHTML = left + mfd();
