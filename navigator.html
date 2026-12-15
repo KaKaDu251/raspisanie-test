@@ -1378,6 +1378,7 @@ html.vid-pc main > :is(.hero, .section--hero){height:auto!important;min-height:8
 html.vid-pc #raspisanie .app.ui{height:720px!important}
 @media (max-width:1023px){.vid{margin-left:auto}.vid + .nav__toggle{margin-left:var(--s-2)!important}}
 @media (max-width:639px){.vid__b span{display:none}.vid__b{width:38px;padding:0;justify-content:center}}
+@media (max-width:420px){.vid{padding:0;border:0}.vid__b{width:40px;height:40px;border:1px solid var(--line-strong)}.vid__b[aria-pressed="true"]{display:none}}
 html[data-vid-frame="1"] .vid{display:none}
 html[data-vid-frame="1"] .vid + .nav__toggle{margin-left:auto!important}
 .vid-ov{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;align-content:center;gap:12px;background:rgba(5,13,26,.92);padding:16px}
@@ -3975,6 +3976,78 @@ footer.closing > .wrap{padding-bottom:max(11vw,56px)}
 .crew__now b{display:block;font-weight:600}
 .crew__now > span:not(.hist__src){font:500 14px/1.4 "JetBrains Mono",ui-monospace,monospace;color:#F2C230}
 .crew__now p{margin:8px 0 0}
+
+/* ===== телефон (до 639 px): компактная сборка ===== */
+.bp__m,.dnum{display:none}
+@media (max-width:639px){
+  /* без полос прокрутки */
+  html,body,*{scrollbar-width:none}
+  *::-webkit-scrollbar{display:none}
+
+  /* самолёт на главной: на заднем плане, по центру под экраном «Курс на пары» */
+  .avia--hero{width:86vw;left:50%;right:auto;top:var(--plane-y,52%);bottom:auto;translate:-50% -62%;opacity:.13;rotate:-5deg}
+  @keyframes avia-in{from{opacity:0;translate:-56% -58%}}
+  .avia--hero .avia__trail{display:none}
+
+  /* табло на главной: только ближайший день, строка = время · предмет · аудитория */
+  #hero-board{height:auto!important;max-height:none!important;min-height:0!important;flex:none!important}
+  #hero-board .open-h{padding:14px 16px;font-size:15px}
+  #hero-board .pair-l{padding:0 16px}
+  #hero-board .pair-i{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 0}
+  #hero-board .pair-i .tm{grid-column:1;grid-row:1;font-size:15px;line-height:1.2;white-space:nowrap}
+  #hero-board .pair-i .tm small{display:inline;margin-left:8px;font-size:12px}
+  #hero-board .pair-i > span:nth-child(2){grid-column:1;grid-row:2}
+  #hero-board .pair-i > span:nth-child(3){grid-column:2;grid-row:1 / span 2}
+  #hero-board .pair-i .sb{font-size:14px;line-height:1.3}
+  #hero-board .pair-i:last-child{border-bottom:0}
+
+  /* аудитория — маленький жетон */
+  .room-b{min-height:36px;padding:0 10px 0 4px;gap:6px;font-size:15px}
+  .room-b .lt{width:28px;height:28px;font-size:15px;border-radius:5px}
+
+  /* выбор: три кнопки в один ряд, подписи только для экранного диктора */
+  .sch-sel{display:flex!important;flex-wrap:wrap;gap:8px;padding:12px}
+  .sch-sel .sch-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .sch-sel .dd__btn{min-height:40px;padding:0 10px 0 12px;font-size:14px}
+  .sch-bar{padding:10px 12px}
+
+  /* дни недели одной строкой: Пн / 14, точка — есть пары */
+  .days-l{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:4px!important;padding:8px 10px!important}
+  .day-b{display:flex!important;flex-direction:column;align-items:center;gap:2px;min-height:58px!important;padding:6px 0!important;text-align:center;border-radius:10px}
+  .day-b small{display:none}
+  .day-b .dn-short{font-size:12px;color:var(--u-muted)}
+  .day-b .dnum{display:block;font:600 18px/1.1 var(--font-text);font-variant-numeric:tabular-nums}
+  .day-b.has .dnum::after{content:"";display:block;width:4px;height:4px;margin:4px auto 0;border-radius:50%;background:var(--accent,#F2C230)}
+  .day-b:not(.has) .dnum{color:var(--u-muted)}
+  .day-b.is-today .dn-short{color:var(--accent,#F2C230)}
+  .day-b[aria-pressed="true"]{background:var(--accent,#F2C230)!important;box-shadow:none!important;color:#10223A}
+  .day-b[aria-pressed="true"] .dn-short,.day-b[aria-pressed="true"] .dnum{color:#10223A}
+  .day-b[aria-pressed="true"].has .dnum::after{background:#10223A}
+
+  /* заголовок дня: без повтора группы (она уже в кнопках выбора) */
+  #app-open .open-h{padding:14px 16px 6px;border-bottom:0;font-size:16px}
+  #app-open .open-h span{display:none}
+
+  /* пара — короткий посадочный талон: время сверху, предмет, кто ведёт, выход */
+  .pair-l:has(.bp){padding:0 12px 8px}
+  .bp{margin:10px 0;border-radius:12px}
+  .bp__main{padding:12px 14px 10px;gap:3px}
+  .bp__k,.bp__grid{display:none!important}
+  .bp__m{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+  .bp__m .flap{margin:0}
+  .bp__m .flap i{min-width:15px;height:22px;font-size:14px;border-radius:3px}
+  .bp__dash{width:8px;height:2px;background:var(--u-muted,#8FA3B8);font-style:normal}
+  .bp__p{margin-left:auto;font-size:12px;color:var(--u-muted,#8FA3B8)}
+  .bp__subj{font-size:16px;line-height:1.3}
+  .bp .mt{font-size:13px;line-height:1.4}
+  .bp__stub{padding:8px 14px 10px;gap:6px}
+  .bp__stub:not(:has(.room-b)){display:none}
+  .bp__stub::before,.bp__stub::after{width:16px;height:16px;top:-9px!important}
+  .bp__stub::before{left:-9px}.bp__stub::after{right:-9px}
+}
+/* сайт в рамке «Телефон» на ПК: тоже без полос прокрутки */
+html[data-vid-frame="1"],html[data-vid-frame="1"] *{scrollbar-width:none}
+html[data-vid-frame="1"] *::-webkit-scrollbar{display:none}
 </style>
 </head>
 <body>
@@ -4235,7 +4308,7 @@ function pairs(t, compact) {
     var meta = [e.kind, e.sub ? 'подгруппа ' + e.sub : '', e.teachers ? e.teachers.join(', ') : ''].filter(Boolean).map(esc).join(', ');
     if (!compact) {
       var t0 = tm[e.pair] ? tm[e.pair][0] : '', t1 = tm[end] ? tm[end][1] : '';
-      return '<li class="bp"><div class="bp__main"><span class="bp__k">Рейс</span><span class="sb bp__subj" data-scramble>' + esc(e.subject || e.raw) + '</span>' + (meta ? '<span class="mt">' + meta + '</span>' : '') +
+      return '<li class="bp"><div class="bp__main"><div class="bp__m" aria-hidden="true">' + flap(t0) + '<i class="bp__dash"></i>' + flap(t1) + '<span class="bp__p">' + (e.pairs > 1 ? e.pair + '–' + end + ' пары' : e.pair + ' пара') + '</span></div><span class="bp__k">Рейс</span><span class="sb bp__subj" data-scramble>' + esc(e.subject || e.raw) + '</span>' + (meta ? '<span class="mt">' + meta + '</span>' : '') +
         '<div class="bp__grid"><div><span class="bp__k">Посадка</span>' + flap(t0) + '</div><div><span class="bp__k">Прибытие</span>' + flap(t1) + '</div><div><span class="bp__k">Пара</span>' + flap(e.pairs > 1 ? e.pair + '-' + end : String(e.pair)) + '</div></div></div>' +
         '<div class="bp__stub"><span class="bp__k">Выход</span>' + (rooms || '<span class="mt">—</span>') + '</div></li>';
     }
@@ -4302,7 +4375,7 @@ function renderApp() {
     (s.cal ? calendar(ds) : '');
   var days = '<ul class="days-l">' + [0, 1, 2, 3, 4, 5].map(function (i) {
     var t = add(mon, i), n = list(t).length;
-    return '<li><button type="button" class="day-b" data-date="' + t + '" aria-pressed="' + (t === s.date) + '"><span class="dn-long">' + DAYS[i] + (t === today ? ', сегодня' : '') + '</span><span class="dn-short">' + ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'][i] + '</span><span class="n">' + (n ? n + (n === 1 ? ' занятие' : n < 5 ? ' занятия' : ' занятий') : 'нет пар') + '</span><small>' + human(t) + '</small></button></li>';
+    return '<li><button type="button" class="day-b' + (n ? ' has' : '') + (t === today ? ' is-today' : '') + '" data-date="' + t + '" aria-pressed="' + (t === s.date) + '"><span class="dn-long">' + DAYS[i] + (t === today ? ', сегодня' : '') + '</span><span class="dn-short">' + ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'][i] + '</span><span class="n">' + (n ? n + (n === 1 ? ' занятие' : n < 5 ? ' занятия' : ' занятий') : 'нет пар') + '</span><small>' + human(t) + '</small><span class="dnum" aria-hidden="true">' + parse(t).getDate() + '</span></button></li>';
   }).join('') + '</ul>';
   $('app-list').innerHTML = bar + days;
   var prevDate = s._shown; s._shown = s.date;
@@ -4642,6 +4715,19 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')s(false);});
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ov) apply('pc'); });
   paint();
   if (!phone && mode === 'phone') openPhone();
+})();
+</script>
+<script>
+/* телефон: самолёт на главной — по центру за текстом между экраном «Курс на пары» и табло */
+(function () {
+  var hero = document.querySelector('.hero'), pl = document.querySelector('.avia--hero'), a = document.querySelector('.hero__lead'), b = document.querySelector('.hero .btn-row');
+  if (!hero || !pl || !a || !b) return;
+  function place() {
+    if (innerWidth > 639) { pl.style.removeProperty('--plane-y'); return; }
+    var h = hero.getBoundingClientRect(), y = (a.getBoundingClientRect().top + b.getBoundingClientRect().bottom) / 2 - h.top;
+    pl.style.setProperty('--plane-y', Math.round(y) + 'px');
+  }
+  place(); addEventListener('resize', place); if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
 })();
 </script>
 </body>
