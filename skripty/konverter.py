@@ -77,7 +77,14 @@ def parse_entry(text):
             break
     if not subject:
         # без словаря: название как в таблице, без вида занятия и аудиторий
-        subject = re.sub(r'^\d+\s+', '', KIND_WORDS.sub('', no_rooms))
+        subject = re.sub(r'^\d+\s+', '', no_rooms)
+        subject = re.sub(r'\s+[А-ЯЁA-Z]-\d+[а-я]?\b', '', subject)  # прочие аудитории («М-104»)
+        subject = re.sub(r'\s*\((КР|КП)\)', '', subject)  # курсовая работа / проект
+        while True:  # вид занятия стоит в конце ячейки
+            new = re.sub(r'[\s,]+(Лекция|Лр|Пз|Урок|С|Экзамен|Диф\.?\s*зач[её]т|Зач[её]т|Конс(ульт(ация)?)?\.?)\s*[,.]?\s*$', '', subject)
+            if new == subject:
+                break
+            subject = new
         subject = re.sub(r'\s*,\s*(,\s*)*', ', ', subject).strip(' ,')
     return {'raw': raw, 'subject': subject, 'kind': kind, 'rooms': rooms}
 
@@ -293,7 +300,7 @@ def parse_teachers(path, meta, acc):
         subj = b.lstrip('*').strip()
         for m in TEACHER_RE.finditer(clean(sh.cell_value(r, 2))):
             pos_raw, fam, nam, otch, deg = m.groups()
-            key = cap(fam) + ' ' + cap(nam)
+            key = (cap(fam) + ' ' + cap(nam)).replace('ё', 'е')
             t = acc.setdefault(key, {'fam': cap(fam), 'nam': cap(nam), 'otch': {}, 'pos': {}, 'deg': {},
                                      'kaf': {}, 'subj': {}})
             t['otch'][cap(otch)] = t['otch'].get(cap(otch), 0) + 1
@@ -360,6 +367,129 @@ def teachers_list(acc):
     return out
 
 
+# ---------- преподаватель для каждой пары ----------
+STOP = {'и', 'в', 'на', 'по', 'с', 'для', 'к', 'о', 'об', 'от', 'при', 'за', 'из'}
+
+
+def _norm(t):
+    return re.sub(r'\s+', ' ', re.sub(r'[^0-9a-zа-яё]+', ' ', t.lower().replace('ё', 'е'))).strip()
+
+
+def _tokens(raw):
+    # «РТЦиС» -> «РТЦ», «С»; «Теор.мех» -> «Теор», «мех»
+    raw = re.sub(r'([А-ЯЁ]+)и(?=[А-ЯЁ])', r'\1 ', raw)
+    raw = re.sub(r'-[а-яё]{1,3}\b', '', raw)  # «Мех-ка», «Матер-е»
+    return [t for t in _norm(raw).split() if t]
+
+
+def _match(tok, words):
+    """Каждое сокращение — начало следующего слова или первые буквы нескольких слов подряд."""
+    if not tok:
+        return True
+    if not words:
+        return False
+    t = tok[0]
+    w = words[0]
+    if len(t) >= 2 and w.startswith(t) and _match(tok[1:], words[1:]):
+        return True
+    if len(t) == 1 and w.startswith(t) and _match(tok[1:], words[1:]):
+        return True
+    # инициалы: «ам» = «авиационной метеорологии»
+    ws = [x for x in words if x not in STOP]
+    if len(t) >= 2 and len(ws) >= len(t) and all(ws[i].startswith(t[i]) for i in range(len(t))):
+        rest = words[words.index(ws[len(t) - 1]) + 1:]
+        if _match(tok[1:], rest):
+            return True
+    if w in STOP:
+        return _match(tok, words[1:])
+    return False
+
+
+def subj_matches(raw_subj, full):
+    f = _norm(full)
+    abbr = re.findall(r'\(([^)]+)\)', full)
+    r = _norm(raw_subj)
+    if not r:
+        return False
+    if r == f or f.startswith(r) or any(_norm(a) == r for a in abbr):
+        return True
+    base = _norm(re.sub(r'\([^)]*\)', '', full))
+    return _match(_tokens(raw_subj), base.split())
+
+
+def short_name(t):
+    f, n, o = t.split()[:3]
+    return '%s %s. %s.' % (f, n[0], o[0])
+
+
+def group_in(text, g):
+    """Есть ли группа g в строке закрепления («М2-251-254», «РС5-251 МС», «М2-251(1)»)."""
+    m = re.match(r'(.*-)(\d+)$', g)
+    if not m:
+        return g in text
+    pref, num = m.group(1), int(m.group(2))
+    for x in re.finditer(re.escape(pref) + r'(\d+)(?:-(\d+))?', text):
+        a = int(x.group(1)); b = int(x.group(2) or a)
+        if a <= num <= b:
+            return True
+    return False
+
+
+def attach_teachers(path, schedules):
+    wb = xlrd.open_workbook(path)
+    if wb.nsheets < 2:
+        return 0, 0
+    sh = wb.sheet_by_index(1)
+    rows, hdr = [], None
+    for r in range(sh.nrows):
+        a = clean(sh.cell_value(r, 0))
+        b = clean(sh.cell_value(r, 1)) if sh.ncols > 1 else ''
+        if 'Наимено' in a:
+            hdr = r
+            continue
+        if 'ПРИМЕЧ' in a + b:
+            break
+        if hdr is None or r <= hdr + 1 or sh.ncols < 3 or not b:
+            continue
+        names = []
+        for m in TEACHER_RE.finditer(clean(sh.cell_value(r, 2))):
+            nm = '%s %s %s' % (cap(m.group(2)), cap(m.group(3)), cap(m.group(4)))
+            if nm not in names:
+                names.append(nm)
+        groups = ' '.join(clean(sh.cell_value(r, c)) for c in range(3, sh.ncols))
+        if names:
+            rows.append((b.lstrip('*').strip(), names, groups))
+    hit = total = 0
+    for sc in schedules:
+        g = sc['meta'].get('group', '')
+        cache = {}
+        for items in sc['days'].values():
+            for e in items:
+                key = e['subject']
+                if not key:
+                    continue
+                total += 1
+                if key not in cache:
+                    who = re.findall(r'\(([А-ЯЁ][а-яё]+)\)', key)  # «Химия (Волков)»
+                    raw = re.sub(r'\([^)]*\)', '', key).strip()
+                    cand = [r for r in rows if subj_matches(raw, r[0])]
+                    if len(cand) > 1:
+                        byg = [r for r in cand if group_in(r[2], g)]
+                        cand = byg or cand
+                    names = []
+                    if who:
+                        cand = [(r[0], [n for n in r[1] if n.split()[0] in who] or r[1], r[2]) for r in cand]
+                    for r in cand:
+                        for n in r[1]:
+                            if n not in names:
+                                names.append(n)
+                    cache[key] = [short_name(n) for n in names]
+                if cache[key]:
+                    e['teachers'] = cache[key]
+                    hit += 1
+    return hit, total
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('folder')
@@ -370,12 +500,16 @@ def main():
     warnings = []
     schedules = []
     acc = {}
+    hits = [0, 0]
     for info in spisok:
         path = os.path.join(a.folder, info['fajl'])
         try:
             got = parse_file(path, info, warnings)
             schedules.extend(got)
             parse_teachers(path, got[0]['meta'] if got else {}, acc)
+            h, t = attach_teachers(path, got)
+            hits[0] += h
+            hits[1] += t
         except Exception as ex:  # один сломанный файл не должен останавливать остальные
             warnings.append('%s: ошибка чтения: %r' % (info['put'], ex))
     schedules = [s for s in schedules if s['days']]
@@ -393,6 +527,7 @@ def main():
         open(a.html, 'w', encoding='utf-8').write(new)
     total = sum(len(v) for s in schedules for v in s['days'].values())
     print('файлов: %d, расписаний групп: %d, занятий: %d, преподавателей: %d' % (len(spisok), len(schedules), total, len(data['teachers'])))
+    print('пар с преподавателем: %d из %d' % tuple(hits))
     for w in warnings:
         print('внимание:', w)
 
