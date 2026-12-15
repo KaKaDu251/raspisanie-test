@@ -16,9 +16,11 @@ jobs:
       - run: pip install xlrd==2.0.1
       - name: Скачать свежие файлы из облака филиала
         run: python3 skripty/zagruzka.py xls
+      - name: Перевести в JSON и вставить в сайт
+        run: python3 skripty/konverter.py xls -o raspisanie.json --html navigator.html
       - name: Сохранить изменения
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add -A xls
+          git add -A xls raspisanie.json navigator.html
           if git diff --cached --quiet; then echo "Изменений нет"; else git commit -m "Расписание: обновление из облака филиала" && git push; fi
