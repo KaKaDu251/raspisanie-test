@@ -1,10 +1,17 @@
-name: Обновление расписания
+name: Обновление расписания и сайта
 on:
   schedule:
     - cron: "0 22 * * *"   # каждый день в 06:00 по Иркутску (22:00 UTC)
   workflow_dispatch:
+  push:
+    branches: [main]
 permissions:
   contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: sajt
+  cancel-in-progress: false
 jobs:
   obnovit:
     runs-on: ubuntu-latest
@@ -24,3 +31,26 @@ jobs:
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add -A xls raspisanie.json navigator.html
           if git diff --cached --quiet; then echo "Изменений нет"; else git commit -m "Расписание: обновление из облака филиала" && git push; fi
+
+  vylozhit:
+    needs: obnovit
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Собрать страницу
+        run: |
+          mkdir _site
+          cp navigator.html _site/index.html
+          cp navigator.html _site/navigator.html
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
