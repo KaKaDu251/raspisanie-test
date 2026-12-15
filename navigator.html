@@ -3,6 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* режим отображения: «ПК» или «Телефон». На телефоне вид ПК включается шириной страницы 1280 px */
+(function () {
+  var inFrame = /[?&]frame=1/.test(location.search) || window.self !== window.top;
+  var phone = screen.width < 1024, m = null;
+  try { m = localStorage.getItem('navigator-vid'); } catch (e) {}
+  if (!inFrame && phone && m === 'pc') { document.querySelector('meta[name=viewport]').setAttribute('content', 'width=1280'); document.documentElement.classList.add('vid-pc'); }
+  document.documentElement.setAttribute('data-vid-frame', inFrame ? '1' : '0');
+})();
+</script>
 <title>Навигатор студента: расписание и корпуса Иркутского филиала МГТУ ГА</title>
 <meta name="description" content="Пары группы на любой день семестра, планы этажей корпусов Г и Д и адреса всех четырёх корпусов филиала в Иркутске.">
 <meta property="og:type" content="website">
@@ -1348,6 +1358,35 @@ main > .photo-band--hero:first-child > .photo-band__text { padding-top: calc(var
 .stack-5 > * + * { margin-top: var(--s-5); }
 .stack-6 > * + * { margin-top: var(--s-6); }
 
+
+/* переключатель режима отображения */
+.vid{display:inline-flex;flex:none;padding:3px;gap:2px;border:1px solid var(--line-strong);border-radius:999px}
+.vid__b{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;color:var(--muted);font:500 13px/1 var(--font-text)}
+.vid__b svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+.vid__b:hover{color:var(--ink)}
+.vid__b[aria-pressed="true"]{background:#F2C230;color:#10223A}
+.vid__b:focus-visible{outline:2px solid #F2C230;outline-offset:2px}
+@media (min-width:1024px){
+  .nav--centre .nav__bar{grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:var(--s-3)}
+  .nav--centre .vid{grid-column:3;grid-row:1}
+  .nav--centre .nav__actions{grid-column:4;grid-row:1}
+}
+@media (min-width:1024px) and (max-width:1279px){.vid__b span{display:none}.vid__b{width:38px;padding:0;justify-content:center}.nav--centre .nav__actions{display:none}}
+/* вид ПК на телефоне: высота экрана телефона в пересчёте на 1280 px слишком большая, поэтому высоты разделов фиксированные */
+html.vid-pc main > :is(section, .section), html.vid-pc footer.closing{height:900px!important;min-height:0!important}
+html.vid-pc main > :is(.hero, .section--hero){height:auto!important;min-height:820px!important}
+html.vid-pc #raspisanie .app.ui{height:720px!important}
+@media (max-width:1023px){.vid{margin-left:auto}.vid + .nav__toggle{margin-left:var(--s-2)!important}}
+@media (max-width:639px){.vid__b span{display:none}.vid__b{width:38px;padding:0;justify-content:center}}
+html[data-vid-frame="1"] .vid{display:none}
+html[data-vid-frame="1"] .vid + .nav__toggle{margin-left:auto!important}
+.vid-ov{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;align-content:center;gap:12px;background:rgba(5,13,26,.92);padding:16px}
+.vid-ov__bar{display:flex;align-items:center;justify-content:space-between;gap:16px;width:min(414px,100%);color:#C9D3E0;font:500 14px/1.3 var(--font-text)}
+.vid-ov__bar button{all:unset;cursor:pointer;padding:8px 14px;border-radius:999px;background:#F2C230;color:#10223A;font-weight:600}
+.vid-ov__bar button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.vid-ov__ph{width:414px;max-width:100%;height:min(868px,calc(100vh - 90px));padding:12px;border-radius:40px;background:#050D1A;border:1px solid #2A4D78;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.vid-ov__ph iframe{display:block;width:100%;height:100%;border:0;border-radius:30px;background:#10223A}
+body.vid-lock{overflow:hidden}
 </style>
 <style>
 /*
@@ -3958,6 +3997,10 @@ footer.closing > .wrap{padding-bottom:max(11vw,56px)}
     <div class="nav__actions">
       <a class="btn btn--primary" href="#raspisanie">Открыть расписание</a>
     </div>
+    <div class="vid" role="group" aria-label="Режим отображения">
+      <button type="button" class="vid__b" data-vid="pc" aria-pressed="false" title="Вид для ПК"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 17h6M10 13.5V17"/></svg><span>ПК</span></button>
+      <button type="button" class="vid__b" data-vid="phone" aria-pressed="false" title="Вид для телефона"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="6" y="2.5" width="8" height="15" rx="1.8"/><path d="M9 15h2"/></svg><span>Телефон</span></button>
+    </div>
     <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Меню">
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
     </button>
@@ -4566,6 +4609,40 @@ function s(o){n.classList.toggle('is-open',o);t.setAttribute('aria-expanded',o?'
 t.addEventListener('click',function(){s(!n.classList.contains('is-open'));});
 n.addEventListener('click',function(e){if(e.target.closest('a[href]'))s(false);});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')s(false);});})();
+</script>
+<script>
+/* кнопки «ПК / Телефон» */
+(function () {
+  var KEY = 'navigator-vid', inFrame = document.documentElement.getAttribute('data-vid-frame') === '1';
+  if (inFrame) return;
+  var phone = screen.width < 1024, saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) {}
+  var mode = saved === 'pc' || saved === 'phone' ? saved : (phone ? 'phone' : 'pc');
+  var ov = null;
+  function paint() { [].forEach.call(document.querySelectorAll('.vid__b'), function (b) { b.setAttribute('aria-pressed', b.dataset.vid === mode); }); }
+  function openPhone() {
+    if (ov) return;
+    ov = document.createElement('div'); ov.className = 'vid-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Сайт в виде для телефона');
+    ov.innerHTML = '<div class="vid-ov__bar"><span>Вид для телефона</span><button type="button" data-vid-back>Вернуть вид ПК</button></div><div class="vid-ov__ph"><iframe title="Сайт в виде для телефона"></iframe></div>';
+    ov.querySelector('iframe').src = location.href.split('#')[0].split('?')[0] + '?frame=1' + location.hash;
+    document.body.appendChild(ov); document.body.classList.add('vid-lock');
+    ov.querySelector('[data-vid-back]').focus();
+  }
+  function closePhone() { if (!ov) return; ov.remove(); ov = null; document.body.classList.remove('vid-lock'); }
+  function apply(m) {
+    mode = m; try { localStorage.setItem(KEY, m); } catch (e) {}
+    paint();
+    if (phone) { document.querySelector('meta[name=viewport]').setAttribute('content', m === 'pc' ? 'width=1280' : 'width=device-width, initial-scale=1, viewport-fit=cover'); document.documentElement.classList.toggle('vid-pc', m === 'pc'); window.scrollTo(0, 0); }
+    else if (m === 'phone') openPhone(); else closePhone();
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.vid__b'); if (b) { apply(b.dataset.vid); return; }
+    if (e.target.closest('[data-vid-back]')) apply('pc');
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ov) apply('pc'); });
+  paint();
+  if (!phone && mode === 'phone') openPhone();
+})();
 </script>
 </body>
 </html>
